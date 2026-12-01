@@ -3,55 +3,93 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="#F0F4F7">
+    android:padding="20dp"
+    android:background="@drawable/bg_glass_screen">
 
+    <!-- Tiêu đề tối giản -->
     <TextView
-        android:id="@+id/tvStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Đang tìm Wi-Fi BIMBIM..."
-        android:textSize="18sp"
+        android:text="SMART CAR KEY"
+        android:textColor="#94A3B8"
+        android:textSize="13sp"
+        android:letterSpacing="0.2"
         android:textStyle="bold"
-        android:textColor="#FFFFFF"
-        android:background="#E67E22"
-        android:padding="16dp"
         android:gravity="center"
+        android:layout_marginTop="8dp"
         android:layout_marginBottom="16dp" />
 
-    <Button
+    <!-- Thẻ kính hiển thị trạng thái kết nối -->
+    <LinearLayout
+        android:id="@+id/cardStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/glass_card"
+        android:padding="20dp"
+        android:layout_marginBottom="24dp">
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="●  Đang kết nối Wi-Fi BIMBIM..."
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:textColor="#FBBF24"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/tvSubStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Bấm vào đây để kết nối lại nếu bị ngắt"
+            android:textSize="12sp"
+            android:textColor="#94A3B8"
+            android:gravity="center"
+            android:layout_marginTop="6dp" />
+    </LinearLayout>
+
+    <!-- Nút MỞ KHÓA -->
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnUnlock"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:text="MỞ KHÓA"
-        android:textSize="28sp"
+        android:textSize="24sp"
+        android:letterSpacing="0.08"
         android:textStyle="bold"
-        android:backgroundTint="#27AE60"
-        android:textColor="#FFFFFF"
-        android:layout_marginBottom="12dp" />
+        android:background="@drawable/glass_btn_unlock"
+        android:textColor="#6EE7B7"
+        android:layout_marginBottom="16dp" />
 
-    <Button
+    <!-- Nút KHÓA XE -->
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnLock"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:text="KHÓA XE"
-        android:textSize="28sp"
+        android:textSize="24sp"
+        android:letterSpacing="0.08"
         android:textStyle="bold"
-        android:backgroundTint="#C0392B"
-        android:textColor="#FFFFFF"
-        android:layout_marginBottom="12dp" />
+        android:background="@drawable/glass_btn_lock"
+        android:textColor="#FCA5A5"
+        android:layout_marginBottom="16dp" />
 
-    <Button
+    <!-- Nút KHỞI ĐỘNG -->
+    <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/btnStart"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:text="KHỞI ĐỘNG"
-        android:textSize="28sp"
+        android:textSize="24sp"
+        android:letterSpacing="0.08"
         android:textStyle="bold"
-        android:backgroundTint="#2980B9"
-        android:textColor="#FFFFFF" />
+        android:background="@drawable/glass_btn_start"
+        android:textColor="#93C5FD"
+        android:layout_marginBottom="8dp" />
 
 </LinearLayout>
