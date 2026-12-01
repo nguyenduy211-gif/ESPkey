@@ -56,14 +56,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Gọi trực tiếp các đường dẫn gốc trên ESP32 (/ul, /l, /start)
         btnUnlock.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            sendCommand("/api/ul", "Đã gửi lệnh MỞ KHÓA")
+            sendCommand("/ul", "Đã gửi lệnh MỞ KHÓA")
         }
 
         btnLock.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            sendCommand("/api/l", "Đã gửi lệnh KHÓA")
+            sendCommand("/l", "Đã gửi lệnh KHÓA")
         }
 
         btnStart.setOnClickListener {
@@ -72,13 +73,12 @@ class MainActivity : AppCompatActivity() {
                 .setTitle("Xác nhận khởi động")
                 .setMessage("Bạn có chắc muốn đề nổ xe từ xa?")
                 .setPositiveButton("Khởi động") { _, _ ->
-                    sendCommand("/api/start", "Đang khởi động xe...")
+                    sendCommand("/start", "Đang khởi động xe...")
                 }
                 .setNegativeButton("Hủy", null)
                 .show()
         }
 
-        // Chỉ gọi kết nối 1 lần khi mở app, KHÔNG gọi lặp lại trong onResume để tránh kẹt hộp thoại hệ thống
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             connectToEspWifi()
         }
@@ -159,12 +159,14 @@ class MainActivity : AppCompatActivity() {
                 val url = URL("$ESP_URL$endpoint")
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "GET"
-                conn.connectTimeout = 2000
-                conn.readTimeout = 2000
+                conn.instanceFollowRedirects = false // Không cần tải lại trang HTML sau khi ESP32 trả mã 302
+                conn.connectTimeout = 2500
+                conn.readTimeout = 2500
 
                 val responseCode = conn.responseCode
                 runOnUiThread {
-                    if (responseCode == 200) {
+                    // ESP32 trả về 302 (chuyển hướng) hoặc 200 (OK) đều là đã kích hoạt rơ-le thành công
+                    if (responseCode == 200 || responseCode == 302) {
                         Toast.makeText(this, successMsg, Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(this, "Lỗi phản hồi: $responseCode", Toast.LENGTH_SHORT).show()
@@ -187,7 +189,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Chỉ ngắt kết nối Wi-Fi ESP32 khi thoát hẳn ứng dụng, không ngắt khi hộp thoại hệ thống hiện lên
         disconnectEspWifi()
     }
 }
