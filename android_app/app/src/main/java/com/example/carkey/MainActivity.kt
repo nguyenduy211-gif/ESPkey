@@ -1,14 +1,17 @@
 package com.example.carkey
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,11 +27,13 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
 
     private lateinit var connectivityManager: ConnectivityManager
+    private lateinit var wifiManager: WifiManager
     private lateinit var tvStatus: TextView
     private lateinit var tvSubStatus: TextView
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var isConnected = false
     private var isConnecting = false
+    private var isWaitingForSystemDialog = false
 
     private val WIFI_SSID = "BIMBIM"
     private val WIFI_PASS = "173257380"
@@ -46,17 +51,19 @@ class MainActivity : AppCompatActivity() {
         val btnStart: AppCompatButton = findViewById(R.id.btnStart)
 
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
 
-        // Bấm vào thẻ trạng thái để kết nối lại thủ công nếu cần
+        // Bấm vào khung trạng thái: Nếu Wi-Fi tắt -> mở bảng bật Wi-Fi; nếu bật -> kết nối lại BIMBIM
         cardStatus.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (!wifiManager.isWifiEnabled) {
+                promptEnableWifi()
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 disconnectEspWifi()
                 connectToEspWifi()
             }
         }
 
-        // Gọi trực tiếp các đường dẫn gốc trên ESP32 (/ul, /l, /start)
         btnUnlock.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             sendCommand("/ul", "Đã gửi lệnh MỞ KHÓA")
@@ -78,9 +85,26 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Hủy", null)
                 .show()
         }
+    }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    override fun onStart() {
+        super.onStart()
+        // Mỗi lần mở app hoặc quay lại từ đa nhiệm
+        if (!wifiManager.isWifiEnabled) {
+            updateStatus("●  Wi-Fi đang tắt", "Đang mở bảng bật Wi-Fi...", "#FBBF24")
+            promptEnableWifi()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             connectToEspWifi()
+        }
+    }
+
+    private fun promptEnableWifi() {
+        isWaitingForSystemDialog = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Mở bảng điều khiển Wi-Fi nổi ngay trên app (Android 10+)
+            startActivity(Intent(Settings.Panel.ACTION_WIFI))
+        } else {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
         }
     }
 
@@ -88,8 +112,9 @@ class MainActivity : AppCompatActivity() {
     private fun connectToEspWifi() {
         if (isConnecting || isConnected) return
         isConnecting = true
+        isWaitingForSystemDialog = true
 
-        updateStatus("●  Đang tìm Wi-Fi $WIFI_SSID...", "Chọn 'Kết nối' nếu bảng hệ thống hiện lên", "#FBBF24")
+        updateStatus("●  Đang kết nối $WIFI_SSID...", "Chọn 'Kết nối' nếu bảng hệ thống hiện lên", "#FBBF24")
 
         val specifier = WifiNetworkSpecifier.Builder()
             .setSsid(WIFI_SSID)
@@ -107,6 +132,7 @@ class MainActivity : AppCompatActivity() {
                 super.onAvailable(network)
                 isConnected = true
                 isConnecting = false
+                isWaitingForSystemDialog = false
                 connectivityManager.bindProcessToNetwork(network)
                 runOnUiThread {
                     updateStatus("●  ĐÃ KẾT NỐI XE ($WIFI_SSID)", "Sẵn sàng điều khiển • 10.10.10.10", "#34D399")
@@ -117,6 +143,7 @@ class MainActivity : AppCompatActivity() {
                 super.onUnavailable()
                 isConnected = false
                 isConnecting = false
+                isWaitingForSystemDialog = false
                 runOnUiThread {
                     updateStatus("●  Không tìm thấy xe", "Chạm vào khung này để thử kết nối lại", "#F87171")
                 }
@@ -137,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             connectivityManager.requestNetwork(request, networkCallback!!)
         } catch (e: Exception) {
             isConnecting = false
+            isWaitingForSystemDialog = false
             updateStatus("●  Lỗi yêu cầu Wi-Fi", "Kiểm tra quyền Vị trí của ứng dụng", "#F87171")
         }
     }
@@ -159,13 +187,12 @@ class MainActivity : AppCompatActivity() {
                 val url = URL("$ESP_URL$endpoint")
                 val conn = url.openConnection() as HttpURLConnection
                 conn.requestMethod = "GET"
-                conn.instanceFollowRedirects = false // Không cần tải lại trang HTML sau khi ESP32 trả mã 302
+                conn.instanceFollowRedirects = false
                 conn.connectTimeout = 2500
                 conn.readTimeout = 2500
 
                 val responseCode = conn.responseCode
                 runOnUiThread {
-                    // ESP32 trả về 302 (chuyển hướng) hoặc 200 (OK) đều là đã kích hoạt rơ-le thành công
                     if (responseCode == 200 || responseCode == 302) {
                         Toast.makeText(this, successMsg, Toast.LENGTH_SHORT).show()
                     } else {
@@ -187,8 +214,14 @@ class MainActivity : AppCompatActivity() {
         tvSubStatus.text = subTitle
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
+    override fun onStop() {
+        super.onStop()
+        // Nếu app đang mở bảng bật Wi-Fi hoặc hộp thoại xác nhận của hệ thống thì giữ nguyên để không làm gián đoạn
+        if (isWaitingForSystemDialog) {
+            isWaitingForSystemDialog = false
+            return
+        }
+        // Khi người dùng bấm Home / thoát app ra ngoài -> ngắt kết nối Wi-Fi BIMBIM ngay lập tức
         disconnectEspWifi()
     }
 }
